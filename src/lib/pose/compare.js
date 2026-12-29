@@ -114,7 +114,11 @@ export function comparePose(userLm, refLm, { userAspect = 1, refAspect = 1 } = {
   const worst = best.diffs.filter((d) => Math.abs(d.diff) > JOINT_OK).sort((a, b) => Math.abs(b.diff) * b.weight - Math.abs(a.diff) * a.weight);
   const trunkOff = best.trunkDiff != null && best.trunkDiff > 30;
   const match = best.score >= MATCH_SCORE && !worst.length && !trunkOff;
-  return { score: best.score, match, hint: match ? null : hintFor(worst, best, user, ref), diffs: best.diffs, mirrored: best.mirrored };
+  // Undo the scoring swap before drawing or speaking about the user's own joints.
+  const corrections = worst.map(d => best.mirrored
+    ? { ...d, ...JOINTS.find(j => j.id === SWAP[d.id]) } : d);
+  const errors = { joints: corrections.map(d => d.pts), trunk: trunkOff };
+  return { score: best.score, match, errors, hint: match ? null : hintFor(corrections, best, user, ref), diffs: best.diffs, mirrored: best.mirrored };
 }
 
 // One short instruction for the biggest problem.

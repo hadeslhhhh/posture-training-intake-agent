@@ -1,4 +1,4 @@
-import { createTracker, shade } from "./tracking";
+import { createTracker } from "./tracking";
 // Live form check: the phone or laptop camera, MediaPipe Pose Landmarker Full running in the
 // browser, compared with the move's reference pose a few times a second.
 //
@@ -51,7 +51,7 @@ function average(frames) {
  * status: "idle" | "loading" | "running" | "denied" | "error" | "unsupported"
  * result: { score, match, hint } from compareWorld, or null before the first check
  * correct: true once the pose has matched for HOLD_MS in a row
- * userLm: the latest smoothed skeleton (33 × [x, y, visibility]) for drawing on the video
+ * userLm: the latest screen skeleton (33 × [x, y, visibility]) for drawing on the video
  * ref: the move's reference pose ({ frame, lm, aspect }) or null if this move has none
  */
 export default function useFormCheck(moveId) {
@@ -68,7 +68,6 @@ export default function useFormCheck(moveId) {
   const [userLm, setUserLm] = useState(null);
   const ref = refFor(moveId);
 
-  const maskRef = useRef(null);
   const tracker = useRef(null);
   const [tracking, setTracking] = useState("searching");
   const clearScore = useCallback(() => {
@@ -77,7 +76,6 @@ export default function useFormCheck(moveId) {
     setResult(null);
     setCorrect(false);
     setUserLm(null);
-    shade(maskRef.current, null);
   }, []);
   const relock = useCallback(() => {
     tracker.current = createTracker();
@@ -127,7 +125,6 @@ export default function useFormCheck(moveId) {
       const world = target && out.worldLandmarks?.[target.index];
       setTracking(target && !world ? "paused" : status);
       if (!world) return clearScore();
-      shade(maskRef.current, target);
       const pose = out.landmarks[target.index];
       const points = world.map((p, i) => [p.x, p.y, p.z, p.visibility ?? pose[i].visibility ?? 0]);
       history.current = [...history.current, points].slice(-SMOOTH_FRAMES);
@@ -170,5 +167,5 @@ export default function useFormCheck(moveId) {
 
   useEffect(() => stop, [stop, moveId]); // release the camera when the move changes or the page closes
 
-  return { maskRef, tracking, relock, videoRef, start, stop, status, result, correct, userLm, ref, available: !!ref };
+  return { tracking, relock, videoRef, start, stop, status, result, correct, userLm, ref, available: !!ref };
 }

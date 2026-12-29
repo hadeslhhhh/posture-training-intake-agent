@@ -14,7 +14,7 @@ function candidate(pose, mask, index) {
   const x = center("x"), y = center("y");
   const size = Math.max(...points.map(p => Math.hypot(p.x-x,p.y-y))) * 2;
   if (!(size > .055)) return null;
-  return { x,y,size,index,pixels,width,height };
+  return { x,y,size,index };
 }
 
 export function createTracker() {
@@ -39,19 +39,4 @@ export function createTracker() {
     lastSeen = now;
     return count >= 3 ? { status: "locked", target } : { status: "searching" };
   };
-}
-
-// Darken only the background. Mask memory belongs to MediaPipe's synchronous callback.
-export function shade(canvas, target) {
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!target) return ctx.clearRect(0,0,canvas.width,canvas.height);
-  const {width,height,pixels} = target;
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const image = ctx.createImageData(width,height);
-  for (let i=0; i<pixels.length; i++) image.data[4*i+3] = 165*(1-pixels[i]);
-  ctx.putImageData(image,0,0);
 }

@@ -19,8 +19,6 @@ export default function FormCheck() {
     denied: "Allow camera access in your browser and try again.",
     unsupported: "Open this page on HTTPS or localhost in a camera-enabled browser.",
     error: "Camera or pose model unavailable. Check your device and retry.",
-    running: fc.correct ? "Position matched. Hold it there." :
-      fc.result?.match ? "Steady for one second…" : fc.result?.hint || "Finding your pose…",
   };
   return <DevLayout title="3D form check">
     <main className="mx-auto max-w-4xl space-y-5 px-5 py-8">
@@ -36,16 +34,14 @@ export default function FormCheck() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <img className="aspect-square w-full rounded-xl object-contain" src={`/art/moves/${fc.ref.frame}.webp`} alt="Target position" />
-        <div className="relative">
+        <div className="relative aspect-square self-center w-full">
           <video className="aspect-square w-full rounded-xl bg-slate-900 object-contain" ref={fc.videoRef} autoPlay muted playsInline />
-          <canvas aria-hidden="true" ref={fc.maskRef} className="pointer-events-none absolute inset-0 h-full w-full rounded-xl object-contain" />
+          <TrackingBar fc={fc} />
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
         <button className="rounded-full bg-teal-800 px-6 py-3 text-white" onClick={active ? fc.stop : fc.start}>{active ? "Stop camera" : "Start camera"}</button>
-        {fc.result && <strong>3D match · {Math.round(fc.result.score * 100)}%</strong>}
       </div>
-      <TrackingBar fc={fc} />
       <p role="status">{messages[fc.status]}</p>
       <p className="text-sm opacity-70">MediaPipe Full processes camera frames on this device. The score estimates similarity to the illustration.</p>
     </main>

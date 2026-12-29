@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {createTracker,shade} from "../../src/lib/pose/tracking.js";
+import {createTracker} from "../../src/lib/pose/tracking.js";
 const person = x => Array.from({length:33},(_,i)=>({x:x+(i%2?.04:-.04),y:i<20?.35:.65,visibility:1}));
 const mask = value => ({width:2,height:1,getAsFloat32Array:()=>new Float32Array([value,value])});
 const a=person(.3), b=person(.8), c=person(.34);
@@ -17,6 +17,4 @@ assert.equal(run([],1100).status,"paused");
 assert.equal(run([a],1250).status,"locked");
 assert.equal(run([b],3100).status,"lost");
 assert.equal(run([a],3300).status,"lost");
-const ctx={createImageData:()=>({data:new Uint8ClampedArray(8)}),putImageData:({data})=>{assert.equal(data[3],165);assert.equal(data[7],0)}};
-shade({getContext:()=>ctx},{width:2,height:1,pixels:[0,1]});
-console.log("Tracking and mask checks passed");
+console.log("Tracking checks passed");
