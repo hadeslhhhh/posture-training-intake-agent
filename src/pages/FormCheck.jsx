@@ -1,3 +1,4 @@
+import TrackingBar from "../lib/pose/TrackingBar";
 import VoiceCoach from "../lib/VoiceCoach";
 import { useState } from "react";
 import DevLayout from "./DevLayout";
@@ -35,12 +36,16 @@ export default function FormCheck() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <img className="aspect-square w-full rounded-xl object-contain" src={`/art/moves/${fc.ref.frame}.webp`} alt="Target position" />
-        <video className="aspect-square w-full rounded-xl bg-slate-900 object-contain" ref={fc.videoRef} autoPlay muted playsInline />
+        <div className="relative">
+          <video className="aspect-square w-full rounded-xl bg-slate-900 object-contain" ref={fc.videoRef} autoPlay muted playsInline />
+          <canvas aria-hidden="true" ref={fc.maskRef} className="pointer-events-none absolute inset-0 h-full w-full rounded-xl object-contain" />
+        </div>
       </div>
       <div className="flex items-center justify-between gap-3">
         <button className="rounded-full bg-teal-800 px-6 py-3 text-white" onClick={active ? fc.stop : fc.start}>{active ? "Stop camera" : "Start camera"}</button>
         {fc.result && <strong>3D match · {Math.round(fc.result.score * 100)}%</strong>}
       </div>
+      <TrackingBar fc={fc} />
       <p role="status">{messages[fc.status]}</p>
       <p className="text-sm opacity-70">MediaPipe Full processes camera frames on this device. The score estimates similarity to the illustration.</p>
     </main>

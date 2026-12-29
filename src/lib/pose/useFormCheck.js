@@ -1,3 +1,4 @@
+import { createTracker, shade } from "./tracking";
 // Live form check: the phone or laptop camera, MediaPipe Pose Landmarker Full running in the
 // browser, compared with the move's reference pose a few times a second.
 //
@@ -25,7 +26,9 @@ async function getLandmarker() {
       return PoseLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: 3,
+        outputSegmentationMasks: true,
+        minTrackingConfidence: 0.6,
       });
     })().catch((e) => {
       landmarkerPromise = null;
@@ -65,23 +68,37 @@ export default function useFormCheck(moveId) {
   const [userLm, setUserLm] = useState(null);
   const ref = refFor(moveId);
 
+  const maskRef = useRef(null);
+  const tracker = useRef(null);
+  const [tracking, setTracking] = useState("searching");
+  const clearScore = useCallback(() => {
+    history.current = [];
+    matchedSince.current = 0;
+    setResult(null);
+    setCorrect(false);
+    setUserLm(null);
+    shade(maskRef.current, null);
+  }, []);
+  const relock = useCallback(() => {
+    tracker.current = createTracker();
+    setTracking("searching");
+    clearScore();
+  }, [clearScore]);
+
   const stop = useCallback(() => {
     generation.current++;
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    history.current = [];
-    matchedSince.current = 0;
+    relock();
     setStatus("idle");
-    setResult(null);
-    setCorrect(false);
-    setUserLm(null);
-  }, []);
+  }, [relock]);
 
   const start = useCallback(async () => {
     if (!ref) return;
     if (!navigator.mediaDevices?.getUserMedia) return setStatus("unsupported");
     const token = ++generation.current;
+    relock();
     setStatus("loading");
     let stream;
     try {
@@ -105,22 +122,13 @@ export default function useFormCheck(moveId) {
     if (token !== generation.current) return;
     setStatus("running");
 
-    const loop = () => {
-      rafRef.current = requestAnimationFrame(loop);
-      const now = performance.now();
-      if (now - lastCompare.current < COMPARE_EVERY_MS || video.readyState < 2) return;
-      lastCompare.current = now;
-      const out = landmarker.detectForVideo(video, now);
-      const pose = out.landmarks?.[0];
-      const world = out.worldLandmarks?.[0];
-      if (!pose || !world) {
-        history.current = [];
-        matchedSince.current = 0;
-        setUserLm(null);
-        setCorrect(false);
-        setResult({ score: 0, match: false, hint: "Step into the frame so the camera can see your whole body." });
-        return;
-      }
+    const processFrame = (out, now) => {
+      const { status, target } = tracker.current(out.landmarks, out.segmentationMasks, now);
+      const world = target && out.worldLandmarks?.[target.index];
+      setTracking(target && !world ? "paused" : status);
+      if (!world) return clearScore();
+      shade(maskRef.current, target);
+      const pose = out.landmarks[target.index];
       const points = world.map((p, i) => [p.x, p.y, p.z, p.visibility ?? pose[i].visibility ?? 0]);
       history.current = [...history.current, points].slice(-SMOOTH_FRAMES);
       const r = compareWorld(average(history.current), ref.world);
@@ -135,10 +143,32 @@ export default function useFormCheck(moveId) {
         setCorrect(false);
       }
     };
+    let lastVideoTime = -1;
+    const loop = () => {
+      rafRef.current = requestAnimationFrame(loop);
+      const now = performance.now();
+      if (now - lastCompare.current < COMPARE_EVERY_MS) return;
+      if (video.readyState < 2 || video.currentTime === lastVideoTime) {
+        if (now - lastCompare.current > 800) {
+          clearScore();
+          setTracking("paused");
+        }
+        return;
+      }
+      lastVideoTime = video.currentTime;
+      lastCompare.current = now;
+      try {
+        landmarker.detectForVideo(video, now, out => processFrame(out, now));
+      } catch (error) {
+        console.error("Pose tracking failed", error);
+        stop();
+        setStatus("error");
+      }
+    };
     loop();
-  }, [ref, stop]);
+  }, [ref, stop, relock, clearScore]);
 
   useEffect(() => stop, [stop, moveId]); // release the camera when the move changes or the page closes
 
-  return { videoRef, start, stop, status, result, correct, userLm, ref, available: !!ref };
+  return { maskRef, tracking, relock, videoRef, start, stop, status, result, correct, userLm, ref, available: !!ref };
 }
