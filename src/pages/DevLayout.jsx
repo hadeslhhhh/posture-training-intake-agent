@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export const REPO_URL = "https://github.com/ac123000/posture-training-intake-agent";
 
 const NAV = [
+  { to: "/form-check", label: "3D Form", crumb: "form-check" },
   { to: "/", label: "Overview", end: true, crumb: "overview" },
   { to: "/playground", label: "Playground", crumb: "playground" },
   { to: "/evals", label: "Evals", crumb: "evals" },
